@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>When the Mountain Calls — ASCII Roguelike</title>
+<style>
+  body{background:#10161d;color:#d8e2ea;font-family:ui-monospace,Menlo,Consolas,monospace;margin:0;padding:14px}
+  #wrap{display:flex;gap:16px;align-items:flex-start}
+  #map{font-size:19px;line-height:1.05;letter-spacing:2px;background:#16202b;padding:12px;border:1px solid #33475c;white-space:pre}
+  #side{width:460px;font-size:15px;line-height:1.45}
+  .box{background:#16202b;border:1px solid #33475c;padding:10px 12px;margin-bottom:10px}
+  .warn{color:#ffb35e}.log{color:#b9c9d6;min-height:120px}.end{border-color:#ffd75e;color:#ffe9a8}
+  .foot{color:#7d93a8;font-size:12.5px}
+</style></head>
+<body><div id="wrap"><div id="map"></div><div id="side"></div></div>
+<script type="module">
+import { newGame, act, questDone } from './src/game.js';
+import { mapHtml, panelHtml } from './src/render.js';
+const q = new URLSearchParams(location.search);
+let seed = q.get('seed') || 'mountain-1';
+let g = newGame(seed);
+// Screenshot states: ?shot=encounter|return|end stages a readable moment.
+if (q.get('shot') === 'encounter') {
+  const b = g.w.beasts[1]; g.hero.x = b.x - 2; g.hero.y = b.y; b.awake = true;
+  g.hero.gear.push(g.w.gearKeys[0]); g.turn = 41;
+  g.log.push('A beast cuts the road. Strike, stone, brace — or back off and let terrain work?');
+}
+if (q.get('shot') === 'return') {
+  g.hero.gear.push(...g.w.gearKeys); g.hero.x = g.w.goalSpot.x; g.hero.y = g.w.goalSpot.y;
+  questDone(g); g.turn = 97; // the changed pass, exactly as quest completion leaves it
+}
+if (q.get('shot') === 'end') {
+  g.hero.gear.push(...g.w.gearKeys); g.turn = 132; g.kills = 4; g.fled = 1;
+  g.over = true; g.phase = 'back'; g.w.quest.done = true;
+  g.outcome = 'You came back down through the changed pass and lived. Quest done in 132 turns, 4 beasts slain, 1 fled.';
+}
+const draw = () => { document.getElementById('map').innerHTML = mapHtml(g);
+                     document.getElementById('side').innerHTML = panelHtml(g); };
+draw();
+const KEYS = { ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0],
+               w:[0,-1], s:[0,1], a:[-1,0], d:[1,0] };
+addEventListener('keydown', (e) => {
+  if (e.key === 'n' || e.key === 'N') { seed = 'mountain-' + Math.floor(Math.random() * 1e6); g = newGame(seed); return draw(); }
+  if (KEYS[e.key]) { act(g, { type: 'move', dx: KEYS[e.key][0], dy: KEYS[e.key][1] }); }
+  else if (e.key === 'f' || e.key === 'F') act(g, { type: 'throw' });
+  else if (e.key === 'b' || e.key === 'B') act(g, { type: 'brace' });
+  else if (e.key === '.') act(g, { type: 'wait' });
+  else return;
+  e.preventDefault(); draw();
+});
+</script></body></html>
